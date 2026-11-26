@@ -1,3 +1,5 @@
+For local setup, API endpoints, tests, and production hosting, see the [Shell Trade developer guide](../README.md).
+
 # Welcome to your Lovable project
 
 ## Project info
