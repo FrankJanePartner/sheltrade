@@ -1,98 +1,25 @@
-# Welcome to your Lovable project
+# Shell Trade
 
-## Project info
+The React app lives in `frontend/`. The Django JSON API in `backend/` handles wallet requests, crypto trades, airtime, data, TV, electricity, gift cards, transaction review, and contact submissions. Existing users sign in with Supabase. Django verifies their access tokens with the same Supabase project and writes to its PostgreSQL ledger. The dashboard reads that ledger and receives Supabase realtime updates.
 
-**URL**: https://lovable.dev/projects/0c7bb4f2-f8b8-4b28-abee-ac9ffc967af8
+## Run locally
 
-## How can I edit this code?
+1. Use Python 3.12 or newer. From `backend/`, install `python -m pip install -r requirements.txt` in a virtual environment. Copy `.env.example` to `.env`. Set the Supabase URL and publishable key, a PostgreSQL connection URL for the same project, and the provider settings for the services you want to run. The database role needs read/write access to the ledger and the `sheltrade_private` schema.
+2. Apply the migrations in `frontend/supabase/migrations/` in timestamp order. For a linked Supabase project, run `supabase db push` from `frontend/`. The new migrations add private inventory, sale submissions, contact messages, and retry receipts. They move financial writes behind the API.
+3. From `backend/`, run `python manage.py runserver 127.0.0.1:8000`.
+4. From `frontend/`, copy `.env.example` to `.env` if needed, set the matching public Supabase values, and run `npm ci` and `npm run dev`. Open `http://localhost:8080`. Vite forwards `/api/` to Django.
 
-There are several ways of editing your application.
+## Service configuration
 
-**Use Lovable**
+- **Crypto.** CoinGecko supplies quotes. A buy reserves the wallet amount and records the customer's receiving address. A sale records the coin quantity and exchange rate for manual settlement. Set each receiving address and network before accepting sales for that coin. Operators confirm the actual transfer before completing the order.
+- **VTpass.** Airtime, data, electricity, and TV use VTpass service variations, verification, payment, and requery. The default endpoint is the sandbox. Use matching sandbox credentials. Payments reserve the wallet amount before dispatch and credit the configured cashback once delivery is confirmed. The default 5% matches Shell Trade Web. Ambiguous responses stay pending. Customers can use **Check status** in transaction history. Reconciliation uses the stored provider reference and refunds a confirmed reversal once.
+- **Currencies.** Configure the ExchangeRate-API key for conversions between the provider currency and wallet currency. Nigeria-based services are priced in NGN, and crypto is quoted in USD.
+- **Gift cards.** Add catalog entries to `public.giftcards` and corresponding verified issuer codes to `sheltrade_private.card_inventory`. Purchases require both stock and an available code. The buyer can view purchased codes in the gift card form. Sale submissions go into `sheltrade_private.card_submissions` for manual verification. The legacy project supplied no working issuer verification API.
+- **Wallets and review.** Configure active deposit accounts in `public.sheltradeadmin_bankdetail`. Deposits and withdrawals use manual bank settlement. Authorized staff can review transactions at `/admin/transactions` after their Supabase UUIDs are listed in `ADMIN_USER_IDS`. A completion records the operator’s confirmation of settlement.
+- **Contact.** The contact form stores messages in `sheltrade_private.contacts` for staff follow-up.
 
-Simply visit the [Lovable Project](https://lovable.dev/projects/0c7bb4f2-f8b8-4b28-abee-ac9ffc967af8) and start prompting.
+## Production and verification
 
-Changes made via Lovable will be committed automatically to this repo.
+Build the frontend with `npm run build` in `frontend/` and serve `frontend/dist/` with SPA fallback. Route `/api/*` on the same HTTPS origin to a WSGI server running `api.wsgi:application` from `backend/`. Set `DJANGO_ALLOWED_HOSTS` and `DJANGO_SECRET_KEY` on the server. Coordinate the migration, frontend, and backend rollout. Deploy the three retired Supabase Edge Function handlers in `frontend/supabase/functions/` to deactivate the previous payment and status paths. Rotate provider credentials previously tracked in the old repositories.
 
-**Use your preferred IDE**
-
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
-
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
-
-Follow these steps:
-
-```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
-
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
-
-# Step 3: Install the necessary dependencies.
-npm i
-
-# Step 4: Start the development server with auto-reloading and an instant preview.
-npm run dev
-```
-
-**Edit a file directly in GitHub**
-
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
-
-**Use GitHub Codespaces**
-
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
-
-## What technologies are used for this project?
-
-This project is built with:
-
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
-
-## How can I deploy this project?
-
-### Option 1: Lovable Deployment
-Simply open [Lovable](https://lovable.dev/projects/0c7bb4f2-f8b8-4b28-abee-ac9ffc967af8) and click on Share -> Publish.
-
-### Option 2: Render Deployment (Static Site)
-
-1. **Build the project for production:**
-   ```sh
-   npm run build
-   ```
-
-2. **Create a Render account** at [render.com](https://render.com) if you don't have one.
-
-3. **Connect your GitHub repository** to Render.
-
-4. **Create a new Static Site:**
-   - Click "New" > "Static Site"
-   - Connect your repository
-   - Set the build command: `npm run build`
-   - Set the publish directory: `dist`
-   - Add environment variables:
-     - `VITE_SUPABASE_URL`: Your Supabase project URL
-     - `VITE_SUPABASE_PUBLISHABLE_KEY`: Your Supabase anon key
-
-5. **Deploy** the site.
-
-The site will be available at the URL provided by Render.
-
-## Can I connect a custom domain to my Lovable project?
-
-Yes, you can!
-
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
-
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/custom-domain#custom-domain)
+Run `python manage.py check` in `backend/` and `npx tsc --noEmit -p tsconfig.app.json` in `frontend/`. For the PostgreSQL integration suite, point `SHELTRADE_TEST_DATABASE_URL` at an empty, disposable local database named `sheltrade_test` using a role able to create the test roles and publication. Run `python -m unittest -v test_integration` in `backend/`. The suite applies the migrations and exercises the ledger with simulated authentication and provider responses.
